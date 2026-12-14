@@ -1,11 +1,19 @@
 import * as vscode from "vscode";
 import { KeywordMatch, KeywordMatcher } from "./keywordMatcher";
+import { robotDocToMarkdown } from "./robotDoc";
 import { getStepAtPosition } from "./stepParser";
 
+/** Command used by the copy buttons in the hover */
+export const COPY_COMMAND = "robotframework-gherkin-step-navigator.copyToClipboard";
+
 /**
- * Provides Hover information for Gherkin steps.
- * Shows the keyword name, its arguments (with the values the step passes to
- * embedded arguments), documentation, tags and file location.
+ * Provides Hover information for Gherkin steps, laid out like a libdoc entry:
+ *
+ *   Keyword <name>        (bold, link colour)
+ *   Arguments:            (only when the keyword has any)
+ *   Documentation:        (only when the keyword has any)
+ *   ----
+ *   <name>                (bare keyword name, easy to copy)
  *
  * When the user holds Ctrl, VS Code shows this hover together with the
  * keyword body preview from the definition provider.
@@ -29,8 +37,11 @@ export class GherkinHoverProvider implements vscode.HoverProvider {
             return undefined;
         }
 
-        // Not trusted: documentation comes from workspace files and must not run commands.
         const content = new vscode.MarkdownString(undefined, true);
+        content.supportHtml = true;
+        // Only our copy command may run from the hover. Documentation comes from
+        // workspace files, so no other command links are allowed.
+        content.isTrusted = { enabledCommands: [COPY_COMMAND] };
 
         if (matches.length > 1) {
             content.appendMarkdown(
@@ -48,13 +59,14 @@ export class GherkinHoverProvider implements vscode.HoverProvider {
         return new vscode.Hover(content, step.range);
     }
 
-    /**
-     * Keyword details in the same order as RobotCode's keyword hover:
-     * name, arguments, documentation, then tags and where the keyword lives.
-     */
     private appendMatch(content: vscode.MarkdownString, match: KeywordMatch): void {
-        // Keyword name
-        content.appendMarkdown(`#### ${escapeMarkdown(match.keyword)}\n\n`);
+        const name = escapeMarkdown(match.keyword);
+
+        // Title: Keyword <name>, bold in the link colour, with a button that copies all details
+        content.appendMarkdown(
+            `<span style="color:var(--vscode-textLink-foreground);">**Keyword ${name}**</span>` +
+            ` ${copyLink(formatDetails(match), "Copy keyword with arguments and documentation")}\n\n`
+        );
 
         // Arguments: embedded ${arguments} with the values this step passes in,
         // followed by the ones declared with [Arguments]
@@ -63,29 +75,42 @@ export class GherkinHoverProvider implements vscode.HoverProvider {
             ...(match.arguments ?? []).map(arg => inlineCode(arg))
         ];
         if (argumentLines.length > 0) {
-            content.appendMarkdown(
-                "**Arguments:**\n\n" + argumentLines.map(line => `- ${line}`).join("\n") + "\n\n"
-            );
+            content.appendMarkdown("**Arguments:**\n\n" + argumentLines.map(line => `- ${line}`).join("\n") + "\n\n");
         }
 
-        // Documentation
+        // Documentation, rendered from Robot Framework documentation syntax
         if (match.documentation) {
-            content.appendMarkdown("---\n\n");
-            content.appendText(match.documentation);
-            content.appendMarkdown("\n\n");
+            content.appendMarkdown("**Documentation:**\n\n" + robotDocToMarkdown(match.documentation) + "\n\n");
         }
 
-        // Tags and location
-        content.appendMarkdown("---\n\n");
-        if (match.tags && match.tags.length > 0) {
-            content.appendMarkdown(`*Tags:* ${match.tags.map(inlineCode).join(" ")}\n\n`);
-        }
-        const relativePath = vscode.workspace.asRelativePath(match.file);
-        const target = vscode.Uri.file(match.file).with({ fragment: `L${match.line + 1}` });
-        content.appendMarkdown(
-            `$(go-to-file) [${escapeMarkdown(relativePath)}:${match.line + 1}](${target.toString()})`
-        );
+        // Bare keyword name, with a button that copies just the name
+        content.appendMarkdown(`---\n\n${name} ${copyLink(match.keyword, "Copy keyword name")}`);
     }
+}
+
+/**
+ * Plain-text version of the hover, libdoc style, for the clipboard
+ */
+function formatDetails(match: KeywordMatch): string {
+    const lines = [`Keyword: ${match.keyword}`];
+    const args = [
+        ...match.embeddedArguments.map(arg => `${arg.name} = ${arg.value}`),
+        ...(match.arguments ?? [])
+    ];
+    if (args.length > 0) {
+        lines.push("Arguments:", ...args.map(arg => `    ${arg}`));
+    }
+    if (match.documentation) {
+        lines.push("Documentation:", ...match.documentation.split("\n").map(line => `    ${line}`));
+    }
+    lines.push(`Source: ${vscode.workspace.asRelativePath(match.file)}:${match.line + 1}`);
+    return lines.join("\n");
+}
+
+function copyLink(text: string, tooltip: string): string {
+    // encodeURIComponent leaves ( and ) alone, which would end the Markdown link early
+    const args = encodeURIComponent(JSON.stringify([text])).replace(/\(/g, "%28").replace(/\)/g, "%29");
+    return `[$(copy)](command:${COPY_COMMAND}?${args} "${tooltip}")`;
 }
 
 function inlineCode(text: string): string {
@@ -93,5 +118,9 @@ function inlineCode(text: string): string {
 }
 
 function escapeMarkdown(text: string): string {
-    return text.replace(/[\\`*_{}[\]()#+\-.!|<>]/g, "\\$&");
+    return text
+        .replace(/[\\`*_{}[\]()#+\-.!|$]/g, "\\$&")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
 }

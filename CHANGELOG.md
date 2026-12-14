@@ -8,7 +8,9 @@ All notable changes to this project will be documented in this file.
 - **Ctrl+Hover** now underlines the whole step text and shows a preview of the keyword body, like Go to Definition in other languages
 - **Ctrl+Click** jumps straight to the keyword. Exact name matches win over keywords with embedded `${variables}` (same as Robot Framework), so the peek list only opens when a step is genuinely ambiguous
 - After the jump the keyword name is selected instead of the cursor landing at column 0
-- Hover follows RobotCode's keyword hover: keyword name, arguments (including the values the step passes to embedded arguments, e.g. `${name}` = `Alice`), documentation, then tags and a file link. One entry per keyword
+- Hover is laid out like a libdoc entry: a bold **Keyword <name>** title, **Arguments:** (including the values the step passes to embedded arguments, e.g. `${name}` = `Alice`), **Documentation:**, and the bare keyword name at the bottom. One entry per keyword
+- Documentation in the hover is rendered from Robot Framework documentation syntax (`*bold*`, `_italic_`, ``` ``code`` ```, `= Section =`, lists and tables)
+- Copy buttons in the hover copy the keyword name, or the keyword with its arguments and documentation
 - Multi-line `[Documentation]`, `[Arguments]` and `[Tags]` (continued with `...`) are read in full, and cells are split on Robot Framework separators (two or more spaces or a tab)
 - Hover warns when more than one keyword matches a step
 - Hover and links only trigger on the step text, not on the `Given`/`When`/`Then` keyword
@@ -17,7 +19,7 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 - The same keyword location no longer appears twice in the hover
 - Hover and Go to Definition running at the same time (as on Ctrl+Hover) no longer race on the keyword cache, which could return empty or partial results
-- Hover markdown is no longer marked as trusted, since documentation comes from workspace files
+- Hover markdown only allows the extension's own copy command, since documentation comes from workspace files
 
 ## [1.0.0] - 2026-03-30
 
