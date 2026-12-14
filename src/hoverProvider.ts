@@ -4,11 +4,11 @@ import { getStepAtPosition } from "./stepParser";
 
 /**
  * Provides Hover information for Gherkin steps.
- * Shows where the keyword lives, the values passed to embedded arguments,
- * documentation, arguments and tags.
+ * Shows the keyword name, its arguments (with the values the step passes to
+ * embedded arguments), documentation, tags and file location.
  *
- * The hover is kept compact on purpose: when the user holds Ctrl, VS Code
- * shows it together with the keyword body preview from the definition provider.
+ * When the user holds Ctrl, VS Code shows this hover together with the
+ * keyword body preview from the definition provider.
  */
 export class GherkinHoverProvider implements vscode.HoverProvider {
     constructor(private keywordMatcher: KeywordMatcher) {}
@@ -48,40 +48,43 @@ export class GherkinHoverProvider implements vscode.HoverProvider {
         return new vscode.Hover(content, step.range);
     }
 
+    /**
+     * Keyword details in the same order as RobotCode's keyword hover:
+     * name, arguments, documentation, then tags and where the keyword lives.
+     */
     private appendMatch(content: vscode.MarkdownString, match: KeywordMatch): void {
-        // File location, as a link that opens the keyword
-        const relativePath = vscode.workspace.asRelativePath(match.file);
-        const target = vscode.Uri.file(match.file).with({ fragment: `L${match.line + 1}` });
-        content.appendMarkdown(
-            `$(go-to-file) [${escapeMarkdown(relativePath)}:${match.line + 1}](${target.toString()})\n\n`
-        );
+        // Keyword name
+        content.appendMarkdown(`#### ${escapeMarkdown(match.keyword)}\n\n`);
 
-        // For keywords with embedded arguments the name differs from the step,
-        // so show it together with the values this step passes in.
-        if (match.embeddedArguments.length > 0) {
-            content.appendCodeblock(match.keyword, "robotframework");
+        // Arguments: embedded ${arguments} with the values this step passes in,
+        // followed by the ones declared with [Arguments]
+        const argumentLines = [
+            ...match.embeddedArguments.map(arg => `${inlineCode(arg.name)} = ${inlineCode(arg.value)}`),
+            ...(match.arguments ?? []).map(arg => inlineCode(arg))
+        ];
+        if (argumentLines.length > 0) {
             content.appendMarkdown(
-                match.embeddedArguments
-                    .map(arg => `${inlineCode(arg.name)} = ${inlineCode(arg.value)}`)
-                    .join(" · ") + "\n\n"
+                "**Arguments:**\n\n" + argumentLines.map(line => `- ${line}`).join("\n") + "\n\n"
             );
         }
 
+        // Documentation
         if (match.documentation) {
+            content.appendMarkdown("---\n\n");
             content.appendText(match.documentation);
             content.appendMarkdown("\n\n");
         }
 
-        const details: string[] = [];
-        if (match.arguments && match.arguments.length > 0) {
-            details.push(`*Arguments:* ${match.arguments.map(inlineCode).join(" ")}`);
-        }
+        // Tags and location
+        content.appendMarkdown("---\n\n");
         if (match.tags && match.tags.length > 0) {
-            details.push(`*Tags:* ${match.tags.map(inlineCode).join(" ")}`);
+            content.appendMarkdown(`*Tags:* ${match.tags.map(inlineCode).join(" ")}\n\n`);
         }
-        if (details.length > 0) {
-            content.appendMarkdown(details.join(" · "));
-        }
+        const relativePath = vscode.workspace.asRelativePath(match.file);
+        const target = vscode.Uri.file(match.file).with({ fragment: `L${match.line + 1}` });
+        content.appendMarkdown(
+            `$(go-to-file) [${escapeMarkdown(relativePath)}:${match.line + 1}](${target.toString()})`
+        );
     }
 }
 

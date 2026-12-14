@@ -8,7 +8,8 @@ All notable changes to this project will be documented in this file.
 - **Ctrl+Hover** now underlines the whole step text and shows a preview of the keyword body, like Go to Definition in other languages
 - **Ctrl+Click** jumps straight to the keyword. Exact name matches win over keywords with embedded `${variables}` (same as Robot Framework), so the peek list only opens when a step is genuinely ambiguous
 - After the jump the keyword name is selected instead of the cursor landing at column 0
-- Hover is more compact: one entry per keyword, a file link, documentation, arguments and tags, plus the values the step passes to embedded arguments (e.g. `${name}` = `Alice`)
+- Hover follows RobotCode's keyword hover: keyword name, arguments (including the values the step passes to embedded arguments, e.g. `${name}` = `Alice`), documentation, then tags and a file link. One entry per keyword
+- Multi-line `[Documentation]`, `[Arguments]` and `[Tags]` (continued with `...`) are read in full, and cells are split on Robot Framework separators (two or more spaces or a tab)
 - Hover warns when more than one keyword matches a step
 - Hover and links only trigger on the step text, not on the `Given`/`When`/`Then` keyword
 - `.feature.md` support is limited to `*.feature.md` files instead of every markdown file

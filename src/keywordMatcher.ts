@@ -46,6 +46,8 @@ export interface KeywordMatch extends KeywordInfo {
     embeddedArguments: EmbeddedArgument[];
 }
 
+type KeywordSetting = "documentation" | "arguments" | "tags";
+
 /**
  * Shared keyword matching logic for Gherkin step navigation.
  * Parses Robot Framework .resource files and matches Gherkin steps to keyword definitions.
@@ -179,6 +181,8 @@ export class KeywordMatcher {
         let inKeywordsSection = false;
         let currentKeyword: KeywordInfo | null = null;
         let lastContentLine = 0;
+        /** The setting that a following `...` line continues, if any */
+        let continuation: KeywordSetting | undefined;
 
         const finishKeyword = () => {
             if (currentKeyword) {
@@ -219,6 +223,7 @@ export class KeywordMatcher {
                 }
 
                 finishKeyword();
+                continuation = undefined;
 
                 // Start new keyword
                 currentKeyword = {
@@ -236,24 +241,8 @@ export class KeywordMatcher {
                 lastContentLine = i;
             } else if (currentKeyword) {
                 lastContentLine = i;
-
-                // Parse keyword settings
-                if (trimmedLine.startsWith('[Documentation]')) {
-                    const match = trimmedLine.match(/\[Documentation\]\s*(.+)/);
-                    if (match) {
-                        currentKeyword.documentation = match[1];
-                    }
-                } else if (trimmedLine.startsWith('[Arguments]')) {
-                    const match = trimmedLine.match(/\[Arguments\]\s*(.+)/);
-                    if (match) {
-                        currentKeyword.arguments = match[1].split(/\s+/);
-                    }
-                } else if (trimmedLine.startsWith('[Tags]')) {
-                    const match = trimmedLine.match(/\[Tags\]\s*(.+)/);
-                    if (match) {
-                        currentKeyword.tags = match[1].split(/\s+/);
-                    }
-                }
+                this.parseKeywordSetting(currentKeyword, trimmedLine, continuation);
+                continuation = this.continuedSetting(trimmedLine, continuation);
             }
         }
 
@@ -261,6 +250,62 @@ export class KeywordMatcher {
         finishKeyword();
 
         return keywords;
+    }
+
+    /**
+     * Read a [Documentation], [Arguments] or [Tags] row of a keyword body,
+     * or a `...` row that continues one of them.
+     */
+    private parseKeywordSetting(
+        keyword: KeywordInfo,
+        trimmedLine: string,
+        continuation: KeywordSetting | undefined
+    ): void {
+        let setting: KeywordSetting | undefined;
+        let value: string;
+
+        const settingMatch = /^\[(Documentation|Arguments|Tags)\](.*)$/i.exec(trimmedLine);
+        if (settingMatch) {
+            setting = settingMatch[1].toLowerCase() as KeywordSetting;
+            value = settingMatch[2];
+        } else if (continuation && /^\.\.\.(\s|$)/.test(trimmedLine)) {
+            setting = continuation;
+            value = trimmedLine.slice(3);
+        } else {
+            return;
+        }
+
+        // Robot Framework separates cells with two or more spaces or a tab
+        const cells = value.split(/\s{2,}|\t/).map(c => c.trim()).filter(c => c !== "");
+
+        if (setting === "documentation") {
+            // Rows of documentation are joined with newlines, cells with a space
+            const text = cells.join(" ");
+            keyword.documentation = settingMatch || !keyword.documentation
+                ? text
+                : `${keyword.documentation}\n${text}`;
+        } else if (setting === "arguments") {
+            keyword.arguments = settingMatch ? cells : [...(keyword.arguments ?? []), ...cells];
+        } else {
+            keyword.tags = settingMatch ? cells : [...(keyword.tags ?? []), ...cells];
+        }
+    }
+
+    /**
+     * Which setting a following `...` row would continue
+     */
+    private continuedSetting(
+        trimmedLine: string,
+        previous: KeywordSetting | undefined
+    ): KeywordSetting | undefined {
+        const settingMatch = /^\[(Documentation|Arguments|Tags)\]/i.exec(trimmedLine);
+        if (settingMatch) {
+            return settingMatch[1].toLowerCase() as KeywordSetting;
+        }
+        if (previous && /^\.\.\.(\s|$)/.test(trimmedLine)) {
+            return previous;
+        }
+        return undefined;
     }
 
     /**
