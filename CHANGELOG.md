@@ -5,12 +5,12 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Changed
-- **Ctrl+Hover** now underlines the whole step text and shows a preview of the keyword body, like Go to Definition in other languages
+- **Ctrl+Hover** now underlines the whole step text like a link and shows the keyword details, like RobotCode does for keywords in `.robot` and `.resource` files
 - **Ctrl+Click** jumps straight to the keyword. Exact name matches win over keywords with embedded `${variables}` (same as Robot Framework), so the peek list only opens when a step is genuinely ambiguous
-- After the jump the keyword name is selected instead of the cursor landing at column 0
-- Hover is laid out like a libdoc entry: a bold **Keyword <name>** title, **Arguments:** (including the values the step passes to embedded arguments, e.g. `${name}` = `Alice`), **Documentation:**, and the bare keyword name at the bottom. One entry per keyword
+- After the jump the keyword name is highlighted
+- Hover is laid out like a libdoc entry: a bold **Keyword <name>** title, **Arguments:** (including the values the step passes to embedded arguments, e.g. `${name}` = `Alice`), **Documentation:**, **Tags:**, and the bare keyword name at the bottom. One entry per keyword
 - Documentation in the hover is rendered from Robot Framework documentation syntax (`*bold*`, `_italic_`, ``` ``code`` ```, `= Section =`, lists and tables)
-- Copy buttons in the hover copy the keyword name, or the keyword with its arguments and documentation
+- Copy buttons in the hover copy the keyword name, or the keyword with its arguments, documentation and tags
 - Multi-line `[Documentation]`, `[Arguments]` and `[Tags]` (continued with `...`) are read in full, and cells are split on Robot Framework separators (two or more spaces or a tab)
 - Hover warns when more than one keyword matches a step
 - Hover and links only trigger on the step text, not on the `Given`/`When`/`Then` keyword

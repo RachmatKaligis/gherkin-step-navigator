@@ -12,11 +12,11 @@ export const COPY_COMMAND = "robotframework-gherkin-step-navigator.copyToClipboa
  *   Keyword <name>        (bold, link colour)
  *   Arguments:            (only when the keyword has any)
  *   Documentation:        (only when the keyword has any)
+ *   Tags:                 (only when the keyword has any)
  *   ----
  *   <name>                (bare keyword name, easy to copy)
  *
- * When the user holds Ctrl, VS Code shows this hover together with the
- * keyword body preview from the definition provider.
+ * Holding Ctrl shows this same hover, with the step underlined as a link.
  */
 export class GherkinHoverProvider implements vscode.HoverProvider {
     constructor(private keywordMatcher: KeywordMatcher) {}
@@ -83,6 +83,10 @@ export class GherkinHoverProvider implements vscode.HoverProvider {
             content.appendMarkdown("**Documentation:**\n\n" + robotDocToMarkdown(match.documentation) + "\n\n");
         }
 
+        if (match.tags && match.tags.length > 0) {
+            content.appendMarkdown("**Tags:** " + match.tags.map(inlineCode).join(" ") + "\n\n");
+        }
+
         // Bare keyword name, with a button that copies just the name
         content.appendMarkdown(`---\n\n${name} ${copyLink(match.keyword, "Copy keyword name")}`);
     }
@@ -102,6 +106,9 @@ function formatDetails(match: KeywordMatch): string {
     }
     if (match.documentation) {
         lines.push("Documentation:", ...match.documentation.split("\n").map(line => `    ${line}`));
+    }
+    if (match.tags && match.tags.length > 0) {
+        lines.push(`Tags: ${match.tags.join(", ")}`);
     }
     lines.push(`Source: ${vscode.workspace.asRelativePath(match.file)}:${match.line + 1}`);
     return lines.join("\n");

@@ -8,8 +8,11 @@ import { getStepAtPosition } from "./stepParser";
  *
  * Returns LocationLinks rather than plain Locations so that VS Code can:
  * - underline the whole step text while Ctrl is held (originSelectionRange)
- * - show a preview of the keyword body on Ctrl+hover (targetRange)
- * - put the cursor on the keyword name after Ctrl+Click (targetSelectionRange)
+ * - highlight the keyword name after Ctrl+Click (targetSelectionRange)
+ *
+ * targetRange is left empty on purpose: VS Code builds its Ctrl+hover code
+ * preview from it, and like RobotCode in .robot files we show the keyword
+ * details from the hover provider instead of the keyword's source.
  */
 export class GherkinDefinitionProvider implements vscode.DefinitionProvider {
     constructor(private keywordMatcher: KeywordMatcher) {}
@@ -35,7 +38,7 @@ export class GherkinDefinitionProvider implements vscode.DefinitionProvider {
         return matches.map(match => ({
             originSelectionRange: step.range,
             targetUri: vscode.Uri.file(match.file),
-            targetRange: new vscode.Range(match.line, 0, match.endLine, match.endCharacter),
+            targetRange: new vscode.Range(match.line, match.column, match.line, match.column),
             targetSelectionRange: new vscode.Range(
                 match.line,
                 match.column,

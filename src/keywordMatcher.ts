@@ -12,10 +12,6 @@ export interface KeywordInfo {
     line: number;
     /** 0-based column where the keyword name starts */
     column: number;
-    /** 0-based line number of the last line of the keyword body */
-    endLine: number;
-    /** Length of the last line of the keyword body (end character of the body range) */
-    endCharacter: number;
     /** Keyword documentation from [Documentation] tag */
     documentation?: string;
     /** Arguments from [Arguments] tag */
@@ -180,14 +176,11 @@ export class KeywordMatcher {
 
         let inKeywordsSection = false;
         let currentKeyword: KeywordInfo | null = null;
-        let lastContentLine = 0;
         /** The setting that a following `...` line continues, if any */
         let continuation: KeywordSetting | undefined;
 
         const finishKeyword = () => {
             if (currentKeyword) {
-                currentKeyword.endLine = lastContentLine;
-                currentKeyword.endCharacter = lines[lastContentLine].length;
                 keywords.push(currentKeyword);
                 currentKeyword = null;
             }
@@ -231,16 +224,12 @@ export class KeywordMatcher {
                     file: filePath,
                     line: i,
                     column: line.indexOf(trimmedLine),
-                    endLine: i,
-                    endCharacter: line.length,
                     arguments: [],
                     tags: [],
                     documentation: "",
                     pattern: this.createKeywordPattern(trimmedLine)
                 };
-                lastContentLine = i;
             } else if (currentKeyword) {
-                lastContentLine = i;
                 this.parseKeywordSetting(currentKeyword, trimmedLine, continuation);
                 continuation = this.continuedSetting(trimmedLine, continuation);
             }
