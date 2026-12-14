@@ -23,10 +23,12 @@ export function activate(context: vscode.ExtensionContext): void {
         vscode.languages.registerHoverProvider("gherkin", hoverProvider)
     );
 
-    // Also register for 'markdown' language (for .feature.md files)
+    // Also register for .feature.md files (markdown language). Limited to that file
+    // pattern so ordinary markdown lines starting with "And"/"But" are left alone.
+    const featureMarkdown: vscode.DocumentSelector = { language: "markdown", pattern: "**/*.feature.md" };
     context.subscriptions.push(
-        vscode.languages.registerDefinitionProvider("markdown", definitionProvider),
-        vscode.languages.registerHoverProvider("markdown", hoverProvider)
+        vscode.languages.registerDefinitionProvider(featureMarkdown, definitionProvider),
+        vscode.languages.registerHoverProvider(featureMarkdown, hoverProvider)
     );
 
     console.log("[Gherkin Step Navigator] Activated successfully");

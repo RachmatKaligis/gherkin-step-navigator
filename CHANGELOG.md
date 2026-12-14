@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Changed
+- **Ctrl+Hover** now underlines the whole step text and shows a preview of the keyword body, like Go to Definition in other languages
+- **Ctrl+Click** jumps straight to the keyword. Exact name matches win over keywords with embedded `${variables}` (same as Robot Framework), so the peek list only opens when a step is genuinely ambiguous
+- After the jump the keyword name is selected instead of the cursor landing at column 0
+- Hover is more compact: one entry per keyword, a file link, documentation, arguments and tags, plus the values the step passes to embedded arguments (e.g. `${name}` = `Alice`)
+- Hover warns when more than one keyword matches a step
+- Hover and links only trigger on the step text, not on the `Given`/`When`/`Then` keyword
+- `.feature.md` support is limited to `*.feature.md` files instead of every markdown file
+
+### Fixed
+- The same keyword location no longer appears twice in the hover
+- Hover and Go to Definition running at the same time (as on Ctrl+Hover) no longer race on the keyword cache, which could return empty or partial results
+- Hover markdown is no longer marked as trusted, since documentation comes from workspace files
+
 ## [1.0.0] - 2026-03-30
 
 ### Added

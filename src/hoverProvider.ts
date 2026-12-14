@@ -1,9 +1,14 @@
 import * as vscode from "vscode";
-import { KeywordMatcher } from "./keywordMatcher";
+import { KeywordMatch, KeywordMatcher } from "./keywordMatcher";
+import { getStepAtPosition } from "./stepParser";
 
 /**
  * Provides Hover information for Gherkin steps.
- * Shows keyword signature, documentation, arguments, and file location.
+ * Shows where the keyword lives, the values passed to embedded arguments,
+ * documentation, arguments and tags.
+ *
+ * The hover is kept compact on purpose: when the user holds Ctrl, VS Code
+ * shows it together with the keyword body preview from the definition provider.
  */
 export class GherkinHoverProvider implements vscode.HoverProvider {
     constructor(private keywordMatcher: KeywordMatcher) {}
@@ -11,61 +16,79 @@ export class GherkinHoverProvider implements vscode.HoverProvider {
     async provideHover(
         document: vscode.TextDocument,
         position: vscode.Position,
-        _token: vscode.CancellationToken
+        token: vscode.CancellationToken
     ): Promise<vscode.Hover | undefined> {
-        // Check if we're on a Gherkin step line
-        const line = document.lineAt(position.line);
-        const stepMatch = line.text.match(/^\s*(Given|When|Then|And|But)\s+(.+)$/i);
-
-        if (!stepMatch) {
+        const step = getStepAtPosition(document, position);
+        if (!step) {
             return undefined;
         }
 
-        const stepText = stepMatch[2].trim();
+        const matches = await this.keywordMatcher.findBestMatches(step.text, document.uri);
 
-        // Find matching keywords (limit to top 2)
-        const matches = await this.keywordMatcher.findMatches(stepText, document.uri, 2);
-
-        if (matches.length === 0) {
+        if (token.isCancellationRequested || matches.length === 0) {
             return undefined;
         }
 
-        // Build hover content
-        const content = new vscode.MarkdownString();
-        content.isTrusted = true;
+        // Not trusted: documentation comes from workspace files and must not run commands.
+        const content = new vscode.MarkdownString(undefined, true);
 
-        for (let i = 0; i < matches.length; i++) {
-            const match = matches[i];
+        if (matches.length > 1) {
+            content.appendMarkdown(
+                `$(warning) **${matches.length} keywords match this step.** Ctrl+Click to choose one.\n\n---\n\n`
+            );
+        }
 
-            if (i > 0) {
+        matches.forEach((match, index) => {
+            if (index > 0) {
                 content.appendMarkdown("\n\n---\n\n");
             }
+            this.appendMatch(content, match);
+        });
 
-            // Keyword name
+        return new vscode.Hover(content, step.range);
+    }
+
+    private appendMatch(content: vscode.MarkdownString, match: KeywordMatch): void {
+        // File location, as a link that opens the keyword
+        const relativePath = vscode.workspace.asRelativePath(match.file);
+        const target = vscode.Uri.file(match.file).with({ fragment: `L${match.line + 1}` });
+        content.appendMarkdown(
+            `$(go-to-file) [${escapeMarkdown(relativePath)}:${match.line + 1}](${target.toString()})\n\n`
+        );
+
+        // For keywords with embedded arguments the name differs from the step,
+        // so show it together with the values this step passes in.
+        if (match.embeddedArguments.length > 0) {
             content.appendCodeblock(match.keyword, "robotframework");
-
-            // File location
-            const relativePath = vscode.workspace.asRelativePath(match.file);
             content.appendMarkdown(
-                `\n**Location:** [${relativePath}:${match.line + 1}](${vscode.Uri.file(match.file)}#${match.line + 1})`
+                match.embeddedArguments
+                    .map(arg => `${inlineCode(arg.name)} = ${inlineCode(arg.value)}`)
+                    .join(" · ") + "\n\n"
             );
-
-            // Arguments
-            if (match.arguments && match.arguments.length > 0) {
-                content.appendMarkdown(`\n\n**Arguments:** ${match.arguments.join(", ")}`);
-            }
-
-            // Tags
-            if (match.tags && match.tags.length > 0) {
-                content.appendMarkdown(`\n\n**Tags:** ${match.tags.join(", ")}`);
-            }
-
-            // Documentation
-            if (match.documentation) {
-                content.appendMarkdown(`\n\n**Documentation:**\n${match.documentation}`);
-            }
         }
 
-        return new vscode.Hover(content);
+        if (match.documentation) {
+            content.appendText(match.documentation);
+            content.appendMarkdown("\n\n");
+        }
+
+        const details: string[] = [];
+        if (match.arguments && match.arguments.length > 0) {
+            details.push(`*Arguments:* ${match.arguments.map(inlineCode).join(" ")}`);
+        }
+        if (match.tags && match.tags.length > 0) {
+            details.push(`*Tags:* ${match.tags.map(inlineCode).join(" ")}`);
+        }
+        if (details.length > 0) {
+            content.appendMarkdown(details.join(" · "));
+        }
     }
+}
+
+function inlineCode(text: string): string {
+    return "`" + text.replace(/`/g, "'") + "`";
+}
+
+function escapeMarkdown(text: string): string {
+    return text.replace(/[\\`*_{}[\]()#+\-.!|<>]/g, "\\$&");
 }

@@ -16,6 +16,8 @@ Navigate directly from Gherkin feature files to their Robot Framework keyword im
 
 **Ctrl+Click** (or **F12**) on any Gherkin step to jump directly to its keyword implementation in `.resource` files.
 
+Hold **Ctrl** (**Cmd** on macOS) while hovering a step to underline it as a link and preview the keyword body without leaving the feature file. If several keywords match a step, Ctrl+Click opens a peek list so you can pick one.
+
 ```gherkin
 Feature: User Login
   Scenario: Successful login
@@ -27,8 +29,8 @@ Feature: User Login
 ### Hover Information
 
 **Hover** over any Gherkin step to see:
-- Keyword signature
 - File location with clickable link
+- Keyword signature and the values passed to embedded `${arguments}`
 - Arguments and types
 - Tags
 - Documentation
