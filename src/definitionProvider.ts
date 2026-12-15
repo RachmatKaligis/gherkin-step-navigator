@@ -1,9 +1,18 @@
 import * as vscode from "vscode";
 import { KeywordMatcher } from "./keywordMatcher";
+import { getStepAtPosition } from "./stepParser";
 
 /**
  * Provides Go to Definition for Gherkin steps.
  * Navigates from a Gherkin step to its Robot Framework keyword implementation.
+ *
+ * Returns LocationLinks rather than plain Locations so that VS Code can:
+ * - underline the whole step text while Ctrl is held (originSelectionRange)
+ * - highlight the keyword name after Ctrl+Click (targetSelectionRange)
+ *
+ * targetRange is left empty on purpose: VS Code builds its Ctrl+hover code
+ * preview from it, and like RobotCode in .robot files we show the keyword
+ * details from the hover provider instead of the keyword's source.
  */
 export class GherkinDefinitionProvider implements vscode.DefinitionProvider {
     constructor(private keywordMatcher: KeywordMatcher) {}
@@ -11,37 +20,31 @@ export class GherkinDefinitionProvider implements vscode.DefinitionProvider {
     async provideDefinition(
         document: vscode.TextDocument,
         position: vscode.Position,
-        _token: vscode.CancellationToken
-    ): Promise<vscode.Definition | undefined> {
-        // Check if we're on a Gherkin step line
-        const line = document.lineAt(position.line);
-        const stepMatch = line.text.match(/^\s*(Given|When|Then|And|But)\s+(.+)$/i);
-
-        if (!stepMatch) {
+        token: vscode.CancellationToken
+    ): Promise<vscode.LocationLink[] | undefined> {
+        const step = getStepAtPosition(document, position);
+        if (!step) {
             return undefined;
         }
 
-        const stepText = stepMatch[2].trim();
+        // Only the keywords Robot Framework would actually use, so Ctrl+Click
+        // jumps straight to the keyword instead of opening a peek list.
+        const matches = await this.keywordMatcher.findBestMatches(step.text, document.uri);
 
-        // Find matching keywords
-        const matches = await this.keywordMatcher.findMatches(stepText, document.uri);
-
-        if (matches.length === 0) {
+        if (token.isCancellationRequested || matches.length === 0) {
             return undefined;
         }
 
-        // Convert to VS Code locations
-        const definitions: vscode.Location[] = [];
-        for (const match of matches) {
-            try {
-                const uri = vscode.Uri.file(match.file);
-                const location = new vscode.Location(uri, new vscode.Position(match.line, 0));
-                definitions.push(location);
-            } catch (error) {
-                console.error(`[DefinitionProvider] Error creating location:`, error);
-            }
-        }
-
-        return definitions.length > 0 ? definitions : undefined;
+        return matches.map(match => ({
+            originSelectionRange: step.range,
+            targetUri: vscode.Uri.file(match.file),
+            targetRange: new vscode.Range(match.line, match.column, match.line, match.column),
+            targetSelectionRange: new vscode.Range(
+                match.line,
+                match.column,
+                match.line,
+                match.column + match.keyword.length
+            )
+        }));
     }
 }

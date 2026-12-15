@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import { KeywordMatcher } from "./keywordMatcher";
 import { GherkinDefinitionProvider } from "./definitionProvider";
-import { GherkinHoverProvider } from "./hoverProvider";
+import { COPY_COMMAND, GherkinHoverProvider } from "./hoverProvider";
 
 /**
  * Activates the Gherkin Step Navigator extension.
@@ -17,16 +17,26 @@ export function activate(context: vscode.ExtensionContext): void {
     const definitionProvider = new GherkinDefinitionProvider(keywordMatcher);
     const hoverProvider = new GherkinHoverProvider(keywordMatcher);
 
+    // Copy buttons in the hover (keyword name, or keyword with all details)
+    context.subscriptions.push(
+        vscode.commands.registerCommand(COPY_COMMAND, async (text: string) => {
+            await vscode.env.clipboard.writeText(text);
+            vscode.window.setStatusBarMessage("$(check) Keyword copied to clipboard", 2000);
+        })
+    );
+
     // Register for 'gherkin' language (used by Gherkin extensions)
     context.subscriptions.push(
         vscode.languages.registerDefinitionProvider("gherkin", definitionProvider),
         vscode.languages.registerHoverProvider("gherkin", hoverProvider)
     );
 
-    // Also register for 'markdown' language (for .feature.md files)
+    // Also register for .feature.md files (markdown language). Limited to that file
+    // pattern so ordinary markdown lines starting with "And"/"But" are left alone.
+    const featureMarkdown: vscode.DocumentSelector = { language: "markdown", pattern: "**/*.feature.md" };
     context.subscriptions.push(
-        vscode.languages.registerDefinitionProvider("markdown", definitionProvider),
-        vscode.languages.registerHoverProvider("markdown", hoverProvider)
+        vscode.languages.registerDefinitionProvider(featureMarkdown, definitionProvider),
+        vscode.languages.registerHoverProvider(featureMarkdown, hoverProvider)
     );
 
     console.log("[Gherkin Step Navigator] Activated successfully");
