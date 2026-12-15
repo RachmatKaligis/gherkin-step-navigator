@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-15
+
 ### Changed
 - **Ctrl+Hover** now underlines the whole step text like a link and shows the keyword details, like RobotCode does for keywords in `.robot` and `.resource` files
 - **Ctrl+Click** jumps straight to the keyword. Exact name matches win over keywords with embedded `${variables}` (same as Robot Framework), so the peek list only opens when a step is genuinely ambiguous

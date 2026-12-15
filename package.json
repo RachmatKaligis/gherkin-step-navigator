@@ -2,7 +2,7 @@
   "name": "robotframework-gherkin-step-navigator",
   "displayName": "Robot Framework Gherkin Step Navigator",
   "description": "Go to Definition and Hover for Gherkin steps in Robot Framework projects. Companion extension for RobotCode GherkinParser Support.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "RachmatKaligis",
   "author": {
     "name": "Rachmat Kaligis",
